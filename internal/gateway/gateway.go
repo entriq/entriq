@@ -81,6 +81,11 @@ func (g *Gateway) ProxyHandler() gin.HandlerFunc {
 			return
 		}
 
+		// Never trust identity headers from the client, on any route (including
+		// public routes with forward auth disabled). Only the auth service's
+		// response may set them.
+		middleware.StripIdentityHeaders(c.Request.Header, g.identityHeaderNames())
+
 		// Check if forward auth is enabled for this route
 		if match.Route.IsForwardAuthEnabled(&g.config.Global) {
 			// Get auth service URL
@@ -166,6 +171,16 @@ func (g *Gateway) GetStats() map[string]interface{} {
 	stats := g.router.GetStats()
 	stats["services"] = len(g.config.Services)
 	return stats
+}
+
+// identityHeaderNames returns the header names that carry gateway-asserted
+// identity: the forward-auth defaults plus any configured response_headers.
+func (g *Gateway) identityHeaderNames() []string {
+	names := append([]string(nil), middleware.DefaultForwardAuthConfig().ResponseHeaders...)
+	if fa := g.config.Global.ForwardAuth; fa != nil {
+		names = append(names, fa.ResponseHeaders...)
+	}
+	return names
 }
 
 // buildForwardAuthConfig creates a ForwardAuthConfig from the gateway configuration
