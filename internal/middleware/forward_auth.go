@@ -248,13 +248,15 @@ func addForwardedHeaders(originalReq *http.Request, authReq *http.Request) {
 }
 
 // copyAuthHeaders copies specified headers from auth response to the context
-// These will be forwarded to the backend service
+// These will be forwarded to the backend service. Existing request values are
+// replaced, never appended to, so a client-supplied value can't precede the
+// auth service's verdict. (The gateway also strips these from the client
+// request before routing; this is defense in depth.)
 func copyAuthHeaders(authResp *http.Response, c *gin.Context, responseHeaders []string) {
 	for _, headerName := range responseHeaders {
-		if values := authResp.Header.Values(headerName); len(values) > 0 {
-			for _, value := range values {
-				c.Request.Header.Add(headerName, value)
-			}
+		c.Request.Header.Del(headerName)
+		for _, value := range authResp.Header.Values(headerName) {
+			c.Request.Header.Add(headerName, value)
 		}
 	}
 }
